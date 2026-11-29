@@ -1,0 +1,249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crt-trading-intelligence.local/schemas/signal-event.json",
+  "title": "AgentSignalEventRequest",
+  "description": "Schema for POST /api/agent/events sent by the Windows Python/MT5 agent outbox.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "idempotencyKey",
+    "eventType",
+    "occurredAtUtc",
+    "strategyVersion",
+    "agentId"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Unique identifier (UUIDv4) per outbox event emission. Used for exact-event deduplication."
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Deterministic signal/transition deduplication key (e.g. XAUUSD:H1:BUY:2026-11-28T14:00:00Z:crt-baseline-v1.0.0)."
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "signal.created",
+        "signal.updated",
+        "signal.confirmed",
+        "signal.entry_reached",
+        "signal.active",
+        "signal.invalidated",
+        "signal.expired",
+        "signal.closed",
+        "signal.rejected"
+      ]
+    },
+    "occurredAtUtc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 UTC timestamp when the signal event occurred on the agent. New events must be within [-24h, +5m] of server UTC."
+    },
+    "strategyVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "agentId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{3,64}$"
+    },
+    "signalId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Required on lifecycle update events (all eventTypes except signal.created)."
+    },
+    "toState": {
+      "type": "string",
+      "enum": [
+        "CANDIDATE",
+        "AWAITING_CONFIRMATION",
+        "CONFIRMED",
+        "ENTRY_REACHED",
+        "ACTIVE",
+        "CLOSED",
+        "INVALIDATED",
+        "EXPIRED",
+        "REJECTED"
+      ]
+    },
+    "referencePrice": {
+      "type": ["number", "null"]
+    },
+    "realizedR": {
+      "type": ["number", "null"],
+      "description": "Final realized R multiple when eventType is signal.closed."
+    },
+    "reason": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "signal": {
+      "$ref": "#/$defs/signalRecord"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "eventType": { "const": "signal.created" } } },
+      "then": { "required": ["signal"] },
+      "else": { "required": ["signalId"] }
+    }
+  ],
+  "$defs": {
+    "signalRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "idempotencyKey",
+        "canonicalSymbol",
+        "brokerSymbol",
+        "direction",
+        "strategyName",
+        "strategyVersion",
+        "signalTimeframe",
+        "createdAtUtc",
+        "asOfUtc",
+        "expiresAtUtc",
+        "entryPrice",
+        "stopLoss",
+        "tp1",
+        "tp1PartialPct",
+        "tp2",
+        "rMultipleTp1",
+        "rMultipleTp2",
+        "proposedRiskPct",
+        "confluenceScore",
+        "readiness",
+        "status",
+        "session",
+        "invalidationCriteria",
+        "crtContext",
+        "timeframeEvidence",
+        "riskValidation"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "canonicalSymbol": { "type": "string", "pattern": "^[A-Z0-9._-]{2,20}$" },
+        "brokerSymbol": { "type": ["string", "null"], "maxLength": 32 },
+        "direction": { "type": "string", "enum": ["BUY", "SELL"] },
+        "strategyName": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "strategyVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "signalTimeframe": { "type": "string", "enum": ["D1", "H4", "H1", "M15", "M5", "M1"] },
+        "createdAtUtc": { "type": "string", "format": "date-time" },
+        "asOfUtc": { "type": "string", "format": "date-time" },
+        "expiresAtUtc": { "type": "string", "format": "date-time" },
+        "marketReferencePrice": { "type": ["number", "null"] },
+        "dataSource": { "type": "string", "enum": ["LIVE_DEMO_AGENT", "SIMULATED", "UNAVAILABLE"] },
+        "entryPrice": { "type": "number", "exclusiveMinimum": 0 },
+        "entryZoneLow": { "type": ["number", "null"] },
+        "entryZoneHigh": { "type": ["number", "null"] },
+        "stopLoss": { "type": "number", "exclusiveMinimum": 0 },
+        "tp1": { "type": "number", "exclusiveMinimum": 0 },
+        "tp1PartialPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "tp2": { "type": "number", "exclusiveMinimum": 0 },
+        "rMultipleTp1": { "type": "number", "exclusiveMinimum": 0 },
+        "rMultipleTp2": { "type": "number", "exclusiveMinimum": 0 },
+        "proposedRiskPct": { "type": "number", "exclusiveMinimum": 0, "maximum": 2.0 },
+        "estimatedPositionSize": { "type": ["number", "null"], "minimum": 0 },
+        "accountCurrency": { "type": ["string", "null"] },
+        "confluenceScore": { "type": "number", "minimum": 0, "maximum": 100 },
+        "readiness": { "type": "string", "enum": ["AWAITING_CONFIRMATION", "READY_FOR_REVIEW", "REJECTED"] },
+        "status": {
+          "type": "string",
+          "enum": ["CANDIDATE", "AWAITING_CONFIRMATION", "CONFIRMED", "ENTRY_REACHED", "ACTIVE", "CLOSED", "INVALIDATED", "EXPIRED", "REJECTED"]
+        },
+        "session": { "type": "string" },
+        "spreadPoints": { "type": ["number", "null"] },
+        "invalidationCriteria": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "qualityWarnings": { "type": "array", "items": { "type": "string" } },
+        "missingEvidence": { "type": "array", "items": { "type": "string" } },
+        "conflicts": { "type": "array", "items": { "type": "string" } },
+        "crtContext": {
+          "type": "object",
+          "required": ["strategyVersion", "premiumDiscountZone", "h1ReclaimConfirmed", "nyKillzoneActive"],
+          "properties": {
+            "strategyVersion": { "type": "string" },
+            "dailyEma20": { "type": ["number", "null"] },
+            "dailyEma50": { "type": ["number", "null"] },
+            "dailyEquilibrium": { "type": ["number", "null"] },
+            "premiumDiscountZone": { "type": "string", "enum": ["PREMIUM", "DISCOUNT", "EQUILIBRIUM", "UNAVAILABLE"] },
+            "h4CrtHigh": { "type": ["number", "null"] },
+            "h4CrtLow": { "type": ["number", "null"] },
+            "previousDayHigh": { "type": ["number", "null"] },
+            "previousDayLow": { "type": ["number", "null"] },
+            "h1SweepLevel": { "type": ["number", "null"] },
+            "h1ReclaimConfirmed": { "type": "boolean" },
+            "atr14": { "type": ["number", "null"] },
+            "nyKillzoneActive": { "type": "boolean" }
+          }
+        },
+        "timeframeEvidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["timeframe", "weightPct", "contributionScore", "bias"],
+            "properties": {
+              "timeframe": { "type": "string", "enum": ["D1", "H4", "H1", "M15", "M5", "M1"] },
+              "weightPct": { "type": "number" },
+              "contributionScore": { "type": "number" },
+              "bias": { "type": "string", "enum": ["BULLISH", "BEARISH", "NEUTRAL", "UNAVAILABLE"] },
+              "sourceCandleUtc": { "type": ["string", "null"], "format": "date-time" },
+              "confirmedAtUtc": { "type": ["string", "null"], "format": "date-time" },
+              "emaAlignment": { "type": ["string", "null"] },
+              "structureLabel": { "type": ["string", "null"] },
+              "liquidityNote": { "type": ["string", "null"] },
+              "fvgZone": {
+                "type": ["object", "null"],
+                "properties": {
+                  "low": { "type": "number" },
+                  "high": { "type": "number" },
+                  "mitigated": { "type": "boolean" }
+                }
+              },
+              "orderBlockZone": {
+                "type": ["object", "null"],
+                "properties": {
+                  "low": { "type": "number" },
+                  "high": { "type": "number" },
+                  "direction": { "type": "string", "enum": ["BUY", "SELL"] }
+                }
+              },
+              "bosOrChoch": { "type": "string", "enum": ["BOS", "CHOCH", "NONE"] },
+              "sweepDetected": { "type": "boolean" },
+              "missingOrStale": { "type": "boolean" },
+              "notes": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "riskValidation": {
+          "type": "object",
+          "required": ["outcome", "proposedRiskPct", "rewardToRiskTp1", "rewardToRiskTp2"],
+          "properties": {
+            "outcome": { "type": "string", "enum": ["APPROVED_FOR_PUBLICATION", "REJECTED", "CIRCUIT_BREAKER"] },
+            "proposedRiskPct": { "type": "number" },
+            "estimatedMonetaryRisk": { "type": ["number", "null"] },
+            "accountCurrency": { "type": ["string", "null"] },
+            "estimatedLots": { "type": ["number", "null"] },
+            "volumeStepApplied": { "type": ["number", "null"] },
+            "rewardToRiskTp1": { "type": "number" },
+            "rewardToRiskTp2": { "type": "number" },
+            "dailyDrawdownAfterPct": { "type": "number" },
+            "aggregatePortfolioRiskAfterPct": { "type": "number" },
+            "warnings": { "type": "array", "items": { "type": "string" } },
+            "rejectionReasons": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "realizedR": { "type": ["number", "null"] },
+        "closedAtUtc": { "type": ["string", "null"], "format": "date-time" }
+      }
+    }
+  }
+}

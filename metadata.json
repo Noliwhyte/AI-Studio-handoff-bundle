@@ -1,0 +1,5 @@
+{
+  "name": "CRT Trading Intelligence",
+  "description": "Multi-asset, signal-only CRT & ICT/SMC trading intelligence cloud dashboard and outbound Python/MT5 agent bridge.",
+  "requestFramePermissions": []
+}

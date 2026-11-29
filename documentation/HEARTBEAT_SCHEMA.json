@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://crt-trading-intelligence.local/schemas/heartbeat.json",
+  "title": "AgentHeartbeatRequest",
+  "description": "Schema for POST /api/agent/heartbeat sent by the Windows Python/MT5 agent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "agentId",
+    "agentVersion",
+    "observedAtUtc",
+    "mt5Connected",
+    "accountMode",
+    "demoVerified",
+    "broker",
+    "accountServer",
+    "markets",
+    "marketDataStatus",
+    "timeframeAvailability",
+    "lastSuccessfulDataRetrievalUtc",
+    "agentHealth"
+  ],
+  "properties": {
+    "agentId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]{3,64}$",
+      "description": "Stable identifier for the Windows Python agent instance."
+    },
+    "agentVersion": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._+-]{1,32}$",
+      "description": "Semantic version or build tag of the Python agent."
+    },
+    "observedAtUtc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 UTC timestamp when the heartbeat telemetry was observed. Must be within [-15m, +5m] of server UTC."
+    },
+    "mt5Connected": {
+      "type": "boolean",
+      "description": "Whether the local Python agent has an active authenticated session to the MT5 desktop terminal."
+    },
+    "mt5TerminalBuild": {
+      "type": ["string", "null"],
+      "description": "MT5 terminal build string from mt5.terminal_info().build."
+    },
+    "accountMode": {
+      "type": "string",
+      "enum": ["DEMO", "REAL_BLOCKED", "UNKNOWN"],
+      "description": "Account trade mode derived from MT5 account_info().trade_mode. Only DEMO permits monitoring."
+    },
+    "demoVerified": {
+      "type": "boolean",
+      "description": "Agent-reported boolean confirming positive MT5 DEMO verification."
+    },
+    "broker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Broker name (e.g., Exness)."
+        },
+        "company": {
+          "type": ["string", "null"],
+          "maxLength": 128,
+          "description": "Legal/company string reported by mt5.account_info().company."
+        }
+      }
+    },
+    "accountServer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["serverName"],
+      "properties": {
+        "serverName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "MT5 trade server name from mt5.account_info().server (e.g., Exness-MT5Trial9)."
+        },
+        "accountLoginMasked": {
+          "type": ["string", "null"],
+          "maxLength": 32,
+          "description": "Masked account login identifier (never full credentials)."
+        },
+        "accountCurrency": {
+          "type": ["string", "null"],
+          "maxLength": 12,
+          "description": "Account deposit currency from mt5.account_info().currency."
+        },
+        "tradeModeCode": {
+          "type": ["integer", "null"],
+          "description": "Raw MT5 trade_mode integer (0 = ACCOUNT_TRADE_MODE_DEMO)."
+        }
+      }
+    },
+    "markets": {
+      "type": "array",
+      "description": "Current market snapshots for enabled broker-verified instruments.",
+      "items": {
+        "type": "object",
+        "required": ["canonicalSymbol", "brokerSymbol", "assetClass", "enabled", "session", "dataSource", "qualityWarnings", "config"],
+        "properties": {
+          "canonicalSymbol": { "type": "string", "pattern": "^[A-Z0-9._-]{2,20}$" },
+          "brokerSymbol": { "type": ["string", "null"] },
+          "assetClass": { "type": "string", "enum": ["METALS", "INDICES", "FOREX", "CRYPTO", "COMMODITIES"] },
+          "enabled": { "type": "boolean" },
+          "bid": { "type": ["number", "null"] },
+          "ask": { "type": ["number", "null"] },
+          "spreadPoints": { "type": ["number", "null"] },
+          "dailyChangePct": { "type": ["number", "null"] },
+          "session": { "type": "string" },
+          "marketOpen": { "type": ["boolean", "null"] },
+          "lastCandleTimeUtc": { "type": ["string", "null"], "format": "date-time" },
+          "lastQuoteTimeUtc": { "type": ["string", "null"], "format": "date-time" },
+          "freshnessSeconds": { "type": ["number", "null"] },
+          "dataSource": { "type": "string", "enum": ["LIVE_DEMO_AGENT", "SIMULATED", "UNAVAILABLE"] },
+          "qualityWarnings": { "type": "array", "items": { "type": "string" } },
+          "config": {
+            "type": "object",
+            "required": ["canonicalSymbol", "brokerSymbol", "assetClass", "enabled", "baselineProtected"],
+            "properties": {
+              "canonicalSymbol": { "type": "string" },
+              "brokerSymbol": { "type": ["string", "null"] },
+              "assetClass": { "type": "string", "enum": ["METALS", "INDICES", "FOREX", "CRYPTO", "COMMODITIES"] },
+              "enabled": { "type": "boolean" },
+              "baselineProtected": { "type": "boolean" },
+              "digits": { "type": ["integer", "null"] },
+              "point": { "type": ["number", "null"] },
+              "tickSize": { "type": ["number", "null"] },
+              "tickValue": { "type": ["number", "null"] },
+              "contractSize": { "type": ["number", "null"] },
+              "volumeMin": { "type": ["number", "null"] },
+              "volumeMax": { "type": ["number", "null"] },
+              "volumeStep": { "type": ["number", "null"] },
+              "profitCurrency": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "marketDataStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feedStatus", "staleSymbols", "gapDetectedSymbols", "lastFeedError"],
+      "properties": {
+        "feedStatus": {
+          "type": "string",
+          "enum": ["LIVE", "STALE", "MARKET_CLOSED", "DISCONNECTED"]
+        },
+        "staleSymbols": { "type": "array", "items": { "type": "string" } },
+        "gapDetectedSymbols": { "type": "array", "items": { "type": "string" } },
+        "lastFeedError": { "type": ["string", "null"] }
+      }
+    },
+    "timeframeAvailability": {
+      "type": "object",
+      "description": "Closed-candle readiness keyed by canonical symbol and timeframe (D1, H4, H1, M15, M5, M1).",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["D1", "H4", "H1", "M15", "M5", "M1"],
+        "properties": {
+          "D1": { "$ref": "#/$defs/timeframeAvailabilityEntry" },
+          "H4": { "$ref": "#/$defs/timeframeAvailabilityEntry" },
+          "H1": { "$ref": "#/$defs/timeframeAvailabilityEntry" },
+          "M15": { "$ref": "#/$defs/timeframeAvailabilityEntry" },
+          "M5": { "$ref": "#/$defs/timeframeAvailabilityEntry" },
+          "M1": { "$ref": "#/$defs/timeframeAvailabilityEntry" }
+        }
+      }
+    },
+    "lastSuccessfulDataRetrievalUtc": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "Timestamp of the most recent validated closed-candle fetch from MT5."
+    },
+    "agentHealth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uptimeSeconds", "sqliteOk", "pendingOutboxCount", "lastEvaluationUtc", "lastError"],
+      "properties": {
+        "uptimeSeconds": { "type": "number", "minimum": 0 },
+        "cpuPercent": { "type": ["number", "null"] },
+        "memoryMb": { "type": ["number", "null"] },
+        "sqliteOk": { "type": "boolean" },
+        "pendingOutboxCount": { "type": "integer", "minimum": 0 },
+        "lastEvaluationUtc": { "type": ["string", "null"], "format": "date-time" },
+        "lastError": { "type": ["string", "null"] }
+      }
+    },
+    "riskSnapshot": {
+      "type": "object",
+      "description": "Optional current account equity and drawdown snapshot (only accepted when DEMO verification passes).",
+      "properties": {
+        "equityReference": { "type": ["number", "null"] },
+        "balanceReference": { "type": ["number", "null"] },
+        "accountCurrency": { "type": ["string", "null"] },
+        "currentDailyDrawdownPct": { "type": "number" },
+        "dailyStartEquity": { "type": ["number", "null"] },
+        "brokerDayResetUtc": { "type": "string" },
+        "currentAggregatePortfolioRiskPct": { "type": "number" },
+        "circuitBreakerActive": { "type": "boolean" },
+        "circuitBreakerReason": { "type": ["string", "null"] },
+        "concentrationWarnings": { "type": "array", "items": { "type": "string" } },
+        "correlationWarnings": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": {
+    "timeframeAvailabilityEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "closedBarCount", "latestClosedBarUtc", "stale"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "closedBarCount": { "type": "integer", "minimum": 0 },
+        "latestClosedBarUtc": { "type": ["string", "null"], "format": "date-time" },
+        "stale": { "type": "boolean" }
+      }
+    }
+  }
+}
